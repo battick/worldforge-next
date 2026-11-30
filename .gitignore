@@ -4,6 +4,7 @@
 !/.gitattributes
 !/启动WorldForge.ps1
 !/app/
+!/demo/
 
 # Application source and build/test configuration allowlist.
 /app/*

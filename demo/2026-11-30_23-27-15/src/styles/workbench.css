@@ -1,0 +1,302 @@
+.dark {
+  color-scheme: dark;
+  --background: #191919;
+  --foreground: #f0f0f0;
+  --card: #1e1e1e;
+  --card-foreground: #efefef;
+  --popover: #252525;
+  --popover-foreground: #efefef;
+  --primary: #e8e8e8;
+  --primary-foreground: #191919;
+  --secondary: #292929;
+  --secondary-foreground: #dddddd;
+  --muted: #252525;
+  --muted-foreground: #a7a7a7;
+  --accent: #303030;
+  --accent-foreground: #e1e1e1;
+  --border: #2c2c2c;
+  --input: #373737;
+  --ring: #a3a3a3;
+  --sidebar: #141414;
+  --sidebar-foreground: #dedede;
+  --sidebar-primary: #e8e8e8;
+  --sidebar-primary-foreground: #191919;
+  --sidebar-accent: #292929;
+  --sidebar-accent-foreground: #e0e0e0;
+  --sidebar-border: #282828;
+  --sidebar-ring: #a3a3a3;
+  --assistant: #171717;
+  --toolbar: #161616;
+  --body-copy: #cdcdcd;
+  --control-transition: 140ms ease-out;
+  --toolbar-height: 48px;
+  --motion-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html {
+  font-family:
+    "Geist Variable", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+}
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+::selection {
+  color: var(--foreground);
+  background: #494949;
+}
+
+.workbench-provider {
+  height: 100dvh;
+  min-height: 0;
+}
+.workbench-grid {
+  --navigation-width: 216px;
+  --tree-column: 0px;
+  --assistant-column: 0px;
+  display: grid;
+  grid-template-columns:
+    var(--navigation-width) var(--tree-column) minmax(0, 1fr)
+    var(--assistant-column);
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+.workbench-grid[data-context="true"] {
+  --tree-column: 208px;
+}
+.workbench-grid[data-assistant="true"] {
+  --assistant-column: 344px;
+}
+.workspace-main {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.assistant-dock {
+  grid-column: 4;
+  grid-row: 1;
+}
+.workspace-layout {
+  display: grid;
+  height: 100%;
+  gap: 0;
+  grid-template-rows: var(--toolbar-height) minmax(0, 1fr);
+}
+.workspace-bar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  padding: 0 14px 0 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--toolbar);
+}
+.workspace-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+.open-tabs-scroll {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: end;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.open-tabs {
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+}
+.open-tab {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  gap: 0;
+  border: 1px solid transparent;
+  border-radius: 7px 7px 0 0;
+  margin-top: 4px;
+  transition:
+    background-color var(--control-transition),
+    border-color var(--control-transition);
+}
+.open-tab:not([data-active="true"]):hover {
+  background: var(--muted);
+}
+.open-tab[data-active="true"] {
+  background: var(--background);
+  border-color: var(--border);
+  border-bottom-color: var(--background);
+}
+.open-tab [role="tab"] {
+  min-height: 31px;
+  gap: 7px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #b0b0b0;
+}
+.open-tab [role="tab"][aria-selected="true"] {
+  color: #eeeeee;
+}
+.open-tab [role="tab"]::after {
+  display: none;
+}
+.open-tab svg {
+  width: 14px;
+  height: 14px;
+  color: #a8a8a8;
+}
+.open-tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+.tab-dismiss {
+  margin-right: 4px;
+  opacity: 0;
+  transition: opacity var(--control-transition);
+}
+.open-tab:is(:hover, :focus-within, [data-active="true"]) .tab-dismiss {
+  opacity: 1;
+}
+.tab-dismiss svg {
+  width: 13px;
+  height: 13px;
+}
+.assistant-toggle[aria-expanded="true"] {
+  background: #323232;
+  border-color: #484848;
+  color: var(--foreground);
+}
+.save-notice {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.workspace-scroll {
+  container-type: inline-size;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #565656 var(--background);
+  scrollbar-width: thin;
+}
+
+.search-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-input > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.mobile-directory,
+.context-directory-trigger {
+  display: none;
+}
+@media (min-width: 841px) and (max-width: 1140px) {
+  .workbench-grid[data-assistant="true"] {
+    --assistant-column: 302px;
+    --tree-column: 0px;
+  }
+  .workbench-grid[data-assistant="true"] .context-panel {
+    display: none;
+  }
+  .workbench-grid[data-assistant="true"] .context-directory-trigger {
+    display: inline-flex;
+  }
+}
+@media (max-width: 840px) {
+  .workbench-grid,
+  .workbench-grid[data-assistant="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .directory-panel,
+  .context-panel {
+    display: none;
+  }
+  .mobile-directory,
+  .context-directory-trigger {
+    display: inline-flex;
+  }
+  .mobile-drawer {
+    width: min(245px, 90%);
+    gap: 0;
+  }
+  .workspace-main,
+  .assistant-dock {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .workbench-grid[data-assistant="true"] .workspace-main {
+    visibility: hidden;
+  }
+  .workspace-bar {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .save-notice {
+    max-width: 56px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 580px) {
+  .workspace-actions {
+    gap: 2px;
+  }
+  .asset-folder {
+    display: none;
+  }
+  .open-tabs-scroll {
+    container-type: inline-size;
+  }
+  .open-tab [role="tab"] {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+  .tab-dismiss {
+    width: 20px;
+    margin-right: 2px;
+  }
+  .open-tab span {
+    max-width: clamp(16px, calc(100cqi - 64px), 106px);
+  }
+}
+@media (hover: none) {
+  .tab-dismiss {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dark {
+    --control-transition: 0s;
+  }
+  .mobile-drawer[data-slot="sheet-content"],
+  [data-slot="sheet-overlay"] {
+    animation: none;
+  }
+  :is(.open-tabs, .entry-tabs, .workspace-actions, .navigation-scroll)
+    :is([role="tab"], button, a)::after,
+  :is(.open-tabs, .entry-tabs, .workspace-actions, .navigation-scroll)
+    :is([role="tab"], button, a) {
+    transition-duration: 0s;
+  }
+}
