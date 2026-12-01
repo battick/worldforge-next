@@ -1,0 +1,211 @@
+.mobile-drawer {
+  background: var(--sidebar);
+}
+.directory-panel {
+  grid-column: 1;
+  grid-row: 1;
+  width: var(--navigation-width);
+  min-height: 0;
+  background: var(--workbench-shell);
+}
+.context-panel {
+  grid-column: 2;
+  grid-row: 1;
+  width: var(--tree-column);
+  min-height: 0;
+  border-left: 1px solid var(--sidebar-border);
+  background: #171819;
+}
+.tree-header,
+.world-header {
+  height: 52px;
+  flex-direction: row;
+  flex-shrink: 0;
+  align-items: center;
+}
+.tree-header {
+  height: 60px;
+  padding: 6px 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.navigation-scroll {
+  padding: 0 8px;
+}
+.navigation-scroll.tree-scroll {
+  padding-top: 4px;
+}
+.navigation-scroll [data-sidebar="group"] {
+  padding: 0;
+  margin: 0 0 16px;
+}
+.navigation-scroll [data-sidebar="group-label"] {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #a0a0a0;
+}
+.navigation-scroll [data-sidebar="menu"],
+.navigation-scroll [data-sidebar="menu-sub"] {
+  gap: 1px;
+}
+.navigation-scroll [data-sidebar="menu-sub"] {
+  margin: 0 0 0 11px;
+  padding: 0 0 0 6px;
+  border-color: #333333;
+}
+.navigation-scroll .function-items {
+  margin-left: 14px;
+  border: 0;
+}
+.navigation-scroll .function-toggle {
+  width: 23px;
+  height: 22px;
+  top: 3px;
+  right: 4px;
+  color: var(--muted-foreground);
+}
+.function-toggle[data-state="open"] > svg {
+  transform: rotate(90deg);
+}
+.function-toggle > svg {
+  transition: transform var(--control-transition);
+}
+:is(.navigation-scroll, .world-footer)
+  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]) {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 450;
+  color: #c7c7c7;
+  border-radius: 6px;
+  transition: background-color var(--control-transition);
+}
+.navigation-scroll .function-menu > [data-sidebar="menu-button"] {
+  padding-right: 30px;
+}
+:is(.navigation-scroll, .world-footer)
+  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"])
+  > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: #969696;
+}
+:is(.navigation-scroll, .world-footer)
+  :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]):is(
+    :hover,
+    [data-active="true"]
+  ) {
+  color: #c7c7c7;
+  background: var(--sidebar-accent);
+}
+:is(.navigation-scroll, .world-footer) [data-active="true"] > svg {
+  color: #f2f2f2;
+}
+.navigation-scroll .fold-arrow {
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
+  transition: transform var(--control-transition);
+}
+.folder-toggle[data-state="open"] .fold-arrow {
+  transform: rotate(90deg);
+}
+.world-header {
+  padding: 0 8px;
+  gap: 2px;
+}
+.world-header > button {
+  color: #a6a6a6;
+}
+.world-header > button svg {
+  width: 16px;
+  height: 16px;
+}
+.world-header .world-switch {
+  height: 38px;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 0 7px;
+  gap: 7px;
+  color: var(--sidebar-foreground);
+  font-size: 18px;
+  font-weight: 600;
+}
+.world-switch span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.world-switch > .world-chevron {
+  width: 12px;
+  height: 12px;
+  color: #909090;
+}
+.world-footer {
+  margin-top: auto;
+  padding: 8px;
+}
+@media (pointer: coarse) {
+  .mobile-drawer .world-switch {
+    min-height: 44px;
+  }
+  .mobile-drawer
+    :is(.navigation-scroll, .world-footer)
+    :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]) {
+    min-height: 44px;
+  }
+  .mobile-drawer .navigation-scroll .function-toggle {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .mobile-drawer
+    .navigation-scroll
+    .function-menu
+    > [data-sidebar="menu-button"] {
+    padding-right: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navigation-scroll [data-slot="collapsible-content"] {
+    overflow: clip;
+  }
+  .navigation-scroll [data-slot="collapsible-content"][data-state="open"] {
+    animation: expand-directory 200ms var(--motion-out);
+  }
+  .navigation-scroll [data-slot="collapsible-content"][data-state="closed"] {
+    pointer-events: none;
+    animation: collapse-directory 150ms ease-out;
+  }
+}
+
+@keyframes expand-directory {
+  from {
+    height: 0;
+    opacity: 0.65;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapse-directory {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}

@@ -1,50 +1,547 @@
-import { useEffect, useState } from 'react';
-import { useDemoSnapshot } from './hooks/useDemoSnapshot.ts';
-import { DocumentPanel } from './DocumentPanel.tsx';
-import { AgentPanel } from './AgentPanel.tsx';
-import { DataWorkbench } from './DataWorkbench.tsx';
-import { WikiWorkbench } from './WikiWorkbench.tsx';
-import { CollaborationPanel } from './CollaborationPanel.tsx';
-import { useWebUpdate } from './hooks/useWebUpdate.ts';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useDirtyGuard } from "./hooks/useDirtyGuard"
+import { useWebUpdate } from "./hooks/useWebUpdate"
+import {
+  Ellipsis,
+  ListTree,
+  PanelLeft,
+  Pencil,
+  Paperclip,
+  Sparkles,
+} from "lucide-react"
+import { AssistantDock, type Quote } from "@/mage-tower/components/assistant-dock"
+import { ReadingPage, SelectedSource } from "@/mage-tower/components/article-view"
+import { DirectoryTree } from "@/mage-tower/components/directory-tree"
+import { NavigationSheet } from "@/mage-tower/components/navigation-sheet"
+import { OpenTabs } from "@/mage-tower/components/open-tabs"
+import {
+  DraftPage,
+  SettingsPage,
+  type Collaboration,
+  type WorldDraft,
+} from "@/mage-tower/components/module-view"
+import { WorkspaceNavigation } from "@/mage-tower/components/workspace-nav"
+import {
+  ChangeHistory,
+  ChecksPage,
+  DraftsIndex,
+  HomeDashboard,
+  SourcesIndex,
+  SpaceOverview,
+  TaskQueue,
+  TimelinePage,
+  WikiIndex,
+  WorldOverview,
+} from "@/mage-tower/components/workspace-pages"
+import { WorkspaceSearch } from "@/mage-tower/components/workspace-tools"
+import { Button } from "@/mage-tower/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/mage-tower/components/ui/dropdown-menu"
+import { Sidebar, SidebarProvider } from "@/mage-tower/components/ui/sidebar"
+import { Tabs, TabsContent } from "@/mage-tower/components/ui/tabs"
+import { TooltipProvider } from "@/mage-tower/components/ui/tooltip"
+import {
+  useWorkbenchNavigation,
+  viewKey,
+} from "@/mage-tower/hooks/use-workbench-navigation"
+import {
+  articles,
+  directoryFor,
+  pathFor,
+  readSession,
+  sampleWorld,
+  writeSession,
+  type ArticleId,
+  type Change,
+  type SourceId,
+  type World,
+} from "@/mage-tower/world"
 
-const readPage = () => location.hash === '#paper' ? 'paper' : location.hash === '#data' ? 'data' : 'wiki';
+type Edits = Partial<Record<ArticleId, string>>
+type EditLog = { editions: Edits; changes: Change[] }
+type Conversation = { message: string; quotes: Quote[] }
+type WorldSession = { worlds: World[]; draft?: WorldDraft }
+const storage = {
+  worldSession: "mage-tower-workbench.world-session",
+  log: "mage-tower-workbench.edit-log",
+}
+const emptyDraft = { name: "", notes: "" }
+const emptyConversation: Conversation = { message: "", quotes: [] }
+const initialSettings: Collaboration = {
+  access: "先询问",
+  initiative: "按需回应",
+  participation: "协助起草",
+}
 
-export function App() {
-  const { snapshot, connected, error } = useDemoSnapshot();
-  const updateAvailable = useWebUpdate();
-  const [collaborationOpen, setCollaborationOpen] = useState(false);
-  const [agentOpen, setAgentOpen] = useState(true);
-  const [page, setPage] = useState<'paper' | 'data' | 'wiki'>(readPage);
-  const navigate = (next: 'paper' | 'data' | 'wiki') => {
-    setPage(next);
-    location.hash = next;
-  };
+export default function App() {
+  const [worldSession, setWorldSession] = useState(() =>
+    readSession<WorldSession>(storage.worldSession, {
+      worlds: readSession<World[]>("mage-tower-workbench.worlds", []),
+      draft: readSession<WorldDraft | undefined>(
+        "mage-tower-workbench.world-draft",
+        undefined
+      ),
+    })
+  )
+  const worlds = useMemo(
+    () => [sampleWorld, ...worldSession.worlds],
+    [worldSession.worlds]
+  )
+  const { current, tabs, open, close, move, expansion } =
+    useWorkbenchNavigation(worlds)
+  const { area, item } = current
+  const world =
+    worlds.find((entry) => entry.id === current.world) ?? sampleWorld
+  const isSample = world.id === sampleWorld.id
+  const activeTab = viewKey(current)
+  const scroll = useRef<HTMLDivElement>(null)
+  const assistantToggle = useRef<HTMLButtonElement>(null)
+  const returnAssistantFocus = useRef(false)
+  const [drawer, setDrawer] = useState<"main" | "tree" | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [assistantMode, setAssistantMode] = useState<
+    "closed" | "docked" | "floating"
+  >("closed")
+  const assistantOpen = assistantMode !== "closed"
+  const [log, setLog] = useState(() =>
+    readSession<EditLog>(storage.log, {
+      editions: readSession<Edits>("mage-tower-workbench.editions", {}),
+      changes: [],
+    })
+  )
+  const [drafts, setDrafts] = useState<Edits>({})
+  const [conversations, setConversations] = useState<
+    Record<string, Conversation>
+  >({})
+  const savedDraft = worldSession.draft
+  const [worldDraft, setWorldDraft] = useState<WorldDraft>(
+    savedDraft ?? emptyDraft
+  )
+  const [settings, setSettings] = useState(initialSettings)
+  const [savedSettings, setSavedSettings] = useState(initialSettings)
+  const [notice, setNotice] = useState("")
+  const conversation = conversations[world.id] ?? emptyConversation
+  const updateAvailable = useWebUpdate()
+
+  useDirtyGuard(undefined, () =>
+    Object.entries(drafts).some(([id, draft]) => {
+      const article = id as ArticleId
+      return draft !== (log.editions[article] ?? articles[article].text)
+    }) ||
+    worldDraft.name !== (savedDraft?.name ?? "") ||
+    worldDraft.notes !== (savedDraft?.notes ?? "") ||
+    settings !== savedSettings ||
+    Object.values(conversations).some(({ message, quotes }) => message.trim().length > 0 || quotes.length > 0)
+  )
+
   useEffect(() => {
-    const syncPage = () => setPage(readPage());
-    window.addEventListener('hashchange', syncPage);
-    return () => window.removeEventListener('hashchange', syncPage);
-  }, []);
-  return <div className="app-shell">
-    <aside className="nav-rail">
-      <div className="brand"><div className="brand-mark"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M6 10 16 4l10 6v12l-10 6-10-6V10Z M6 10l10 6 10-6 M16 16v12" stroke="currentColor" strokeWidth="1.6" /></svg></div><span>WorldForge<small>世界构建工作台</small></span></div>
-      <div className="nav-section-label">工作台</div>
-      <button className={page === 'paper' ? 'nav-active' : 'data-nav'} aria-pressed={page === 'paper'} onClick={() => navigate('paper')}><span>▧</span> 创作纸 <span className="nav-number">01</span></button>
-      <button className={page === 'data' ? 'nav-active' : 'data-nav'} aria-pressed={page === 'data'} onClick={() => navigate('data')}>统一数据验证</button>
-      <button className={page === 'wiki' ? 'nav-active' : 'data-nav'} aria-pressed={page === 'wiki'} onClick={() => navigate('wiki')}>世界与 Wiki</button><div className="nav-subtitle">雾海来信</div>
-      <div className="nav-stage"><span className="eyebrow">当前交付</span><strong>03 / 手工世界与 Wiki</strong><p>整理条目和资料，<br />修改保留依据。</p><div className="stage-pips"><i className="active" /><i className="active" /><i className="active" /><i /><i /><i /></div></div>
-      <div className="nav-footer"><span className="status-dot" /> 本机工作空间<small>数据保存在你的电脑上</small></div>
-    </aside>
-    <div className="workspace-shell">
-      <header className="topbar"><div className="breadcrumb">工作台 <span>/</span> <strong>{page === 'wiki' ? '世界与 Wiki' : page === 'paper' ? '组件接入演示' : '统一数据验证'}</strong></div><div className="topbar-actions"><button className="agent-toggle" onClick={() => navigate(page === 'paper' ? 'data' : 'paper')}>{page === 'paper' ? '数据验证' : '返回创作纸'}</button><span className={connected ? 'connection' : 'connection offline'}><span className="status-dot" />{connected ? '本机服务已连接' : '服务未连接 · 正在重连'}</span>{page === 'paper' && <button className="agent-toggle" aria-pressed={agentOpen} onClick={() => setAgentOpen(open => !open)}>{agentOpen ? '收起助手' : '展开助手'} <span>◧</span></button>}</div></header>
-      <div className="collaboration-entry"><button onClick={() => setCollaborationOpen(true)}>协作设置与任务</button></div>
-      <nav className="workspace-navigation" aria-label="主要功能"><a href="#wiki" aria-current={page === 'wiki' ? 'page' : undefined}>我的世界 / Wiki</a><a href="#data" aria-current={page === 'data' ? 'page' : undefined}>数据验证</a><a href="#paper" aria-current={page === 'paper' ? 'page' : undefined}>创作纸演示</a></nav>
-      {collaborationOpen && <CollaborationPanel onClose={() => setCollaborationOpen(false)} />}
-      {updateAvailable && <div className="web-update" role="status"><span>页面已有新版本。请先保存正在编辑的内容，再刷新以使用新功能。</span><button onClick={() => location.reload()}>刷新使用新版</button></div>}
-      <div className="stage-banner"><span className="banner-index">S1.3</span><span>手工世界、Wiki 与空间资料</span><span className="banner-detail">非空文件夹删除待确认，演示聊天仍为固定回复</span></div>
-      {!connected && snapshot && <div className="connection-warning" role="status">本机服务连接已断开。未保存文字仍保留在当前页面；重连成功后可继续保存。</div>}
-      <main hidden={page !== 'paper'} className={`workspace ${!agentOpen ? 'agent-closed' : ''}`}>{snapshot ? <><div className="paper-workspace"><section className="stage-entry" aria-label="阶段入口"><div><span className="eyebrow">组件演示与数据检查</span><h2>创作纸演示</h2><p>编辑器和演示聊天保留在这里，真实世界在“我的世界 / Wiki”。</p></div><a className="stage-entry-link" href="#wiki">进入手工 Wiki <span aria-hidden="true">→</span></a><a className="stage-entry-link" href="#data">进入 S1.2 数据验证 <span aria-hidden="true">→</span></a></section><DocumentPanel document={snapshot.document} /></div>{agentOpen && <AgentPanel snapshot={snapshot} connected={connected} />}</> : <div className="loading-state"><h1>正在打开创作纸</h1><p>{error || '正在读取本机保存的演示内容…'}</p></div>}</main>
-      {page === 'data' && <DataWorkbench />}
-      <main hidden={page !== 'wiki'}><WikiWorkbench /></main>
-    </div>
-  </div>;
+    scroll.current?.scrollTo(0, 0)
+  }, [activeTab])
+
+  useLayoutEffect(() => {
+    if (!assistantOpen && returnAssistantFocus.current) {
+      returnAssistantFocus.current = false
+      assistantToggle.current?.focus()
+    }
+  }, [assistantOpen])
+
+  function navigate(path: string) {
+    setDrawer(null)
+    setNotice("")
+    if (matchMedia("(max-width: 840px)").matches) {
+      setAssistantMode((mode) => (mode === "docked" ? "closed" : mode))
+    }
+    open(path)
+  }
+
+  function closeAssistant() {
+    returnAssistantFocus.current = true
+    setAssistantMode("closed")
+  }
+
+  function changeConversation(change: (current: Conversation) => Conversation) {
+    setConversations((current) => ({
+      ...current,
+      [world.id]: change(current[world.id] ?? emptyConversation),
+    }))
+  }
+
+  function addQuote(source: SourceId, text = "") {
+    changeConversation((current) =>
+      current.quotes.some(
+        (quote) => quote.source === source && quote.text === text
+      )
+        ? current
+        : { ...current, quotes: [...current.quotes, { source, text }] }
+    )
+    setAssistantMode((mode) => (mode === "closed" ? "docked" : mode))
+  }
+
+  function finishDraft(id: ArticleId, save: boolean) {
+    const before = log.editions[id] ?? articles[id].text
+    const after = drafts[id]
+    if (save && after !== undefined && before !== after) {
+      const updated = {
+        editions: { ...log.editions, [id]: after },
+        changes: [
+          { article: id, before, after, at: new Date().toISOString() },
+          ...log.changes,
+        ],
+      }
+      if (!writeSession(storage.log, updated)) {
+        setNotice("无法保存正文，编辑内容仍保留")
+        return
+      }
+      setLog(updated)
+      setNotice("已保存到此标签页")
+    } else if (save) setNotice("正文无变更")
+    setDrafts((current) => {
+      const updated = { ...current }
+      delete updated[id]
+      return updated
+    })
+  }
+
+  function createWorld() {
+    const entry = {
+      id: crypto.randomUUID(),
+      name: worldDraft.name.trim() || "未命名世界",
+      notes: worldDraft.notes.trim(),
+    }
+    const updated = { worlds: [...worldSession.worlds, entry] }
+    if (!writeSession(storage.worldSession, updated)) {
+      setNotice("无法保存新世界，创作内容仍保留")
+      return
+    }
+    setWorldSession(updated)
+    setWorldDraft(emptyDraft)
+    navigate(pathFor(entry.id, "home"))
+  }
+
+  function saveWorldDraft() {
+    const updated = { ...worldSession, draft: worldDraft }
+    if (!writeSession(storage.worldSession, updated)) {
+      setNotice("无法保存草案，创作内容仍保留")
+      return
+    }
+    setWorldSession(updated)
+    navigate(pathFor(world.id, "home", "drafts"))
+    setNotice("草案已保存到此标签页")
+  }
+
+  const articleId =
+    isSample && area === "wiki" && Object.hasOwn(articles, item)
+      ? (item as ArticleId)
+      : null
+  const sourceId =
+    isSample &&
+    area === "space" &&
+    item !== "overview" &&
+    item !== "files" &&
+    item !== "checks"
+      ? (item as SourceId)
+      : null
+  const directory = (
+    <WorkspaceNavigation
+      current={current}
+      world={world}
+      worlds={worlds}
+      expansion={expansion}
+      onNavigate={navigate}
+      onSearch={() => {
+        setDrawer(null)
+        setSearchOpen(true)
+      }}
+    />
+  )
+  const treeType = directoryFor(current)
+  const treeTitle = treeType === "wiki" ? "Wiki 目录" : "资料目录"
+  const tree = treeType && (
+    <DirectoryTree
+      key={treeType}
+      current={current}
+      type={treeType}
+      expansion={expansion}
+      navigate={navigate}
+    />
+  )
+
+  return (
+    <TooltipProvider delayDuration={350}>
+      <SidebarProvider className="workbench-provider">
+        <div
+          className="workbench-grid"
+          data-assistant={assistantMode}
+          data-context={Boolean(tree)}
+        >
+          <Sidebar
+            collapsible="none"
+            className="directory-panel"
+            role="complementary"
+            aria-label="左侧导航"
+          >
+            {directory}
+          </Sidebar>
+          {tree && (
+            <Sidebar
+              collapsible="none"
+              className="context-panel"
+              role="complementary"
+              aria-label="功能目录"
+            >
+              {tree}
+            </Sidebar>
+          )}
+          <main className="workspace-main">
+            <Tabs
+              value={activeTab}
+              onValueChange={navigate}
+              className="workspace-layout"
+            >
+              <header className="workspace-bar">
+                <NavigationSheet
+                  open={drawer === "main"}
+                  onOpenChange={(open) => setDrawer(open ? "main" : null)}
+                  label="展开导航"
+                  title="工作台导航"
+                  icon={PanelLeft}
+                >
+                  {directory}
+                </NavigationSheet>
+                {tree && (
+                  <NavigationSheet
+                    open={drawer === "tree"}
+                    onOpenChange={(open) => setDrawer(open ? "tree" : null)}
+                    label={`打开${treeTitle}`}
+                    title={treeTitle}
+                    icon={ListTree}
+                    triggerClassName="context-directory-trigger"
+                  >
+                    {tree}
+                  </NavigationSheet>
+                )}
+                <OpenTabs
+                  tabs={tabs}
+                  current={activeTab}
+                  select={navigate}
+                  close={close}
+                  move={move}
+                />
+                <div className="workspace-actions">
+                  <span role="status" className="save-notice">
+                    {notice}
+                  </span>
+                  {articleId &&
+                    (drafts[articleId] === undefined ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setNotice("")
+                          setDrafts({
+                            ...drafts,
+                            [articleId]:
+                              log.editions[articleId] ??
+                              articles[articleId].text,
+                          })
+                        }}
+                      >
+                        <Pencil />
+                        编辑
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => finishDraft(articleId, false)}
+                        >
+                          取消
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => finishDraft(articleId, true)}
+                        >
+                          保存
+                        </Button>
+                      </>
+                    ))}
+                  {sourceId && (
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label="引用当前文件"
+                      onClick={() => addQuote(sourceId)}
+                    >
+                      <Paperclip />
+                    </Button>
+                  )}
+                  {articleId === "clock" && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label="更多操作"
+                        >
+                          <Ellipsis />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={() => navigate("#space/night")}
+                        >
+                          打开值夜手记
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                  {!assistantOpen && (
+                    <Button
+                      ref={assistantToggle}
+                      variant="outline"
+                      size="sm"
+                      aria-expanded={false}
+                      onClick={() => setAssistantMode("docked")}
+                    >
+                      <Sparkles />
+                      AI
+                    </Button>
+                  )}
+                </div>
+              </header>
+              {updateAvailable && (
+                <div className="workspace-update" role="status">
+                  <span>页面已有新版本。请先保存草稿，再刷新。</span>
+                  <Button size="sm" variant="outline" onClick={() => location.reload()}>
+                    刷新使用新版
+                  </Button>
+                </div>
+              )}
+              {tabs.map((tab) => {
+                const key = viewKey(tab)
+                return key === activeTab ? null : (
+                  <TabsContent key={key} value={key} />
+                )
+              })}
+              <TabsContent
+                className="workspace-scroll"
+                value={activeTab}
+                ref={scroll}
+              >
+                {area === "home" &&
+                  (item === "drafts" ? (
+                    <DraftsIndex world={world} draft={savedDraft} />
+                  ) : (
+                    <HomeDashboard
+                      world={world}
+                      changes={log.changes}
+                      draft={savedDraft}
+                    />
+                  ))}
+                {area === "tasks" && <TaskQueue isSample={isSample} />}
+                {area === "history" && (
+                  <ChangeHistory changes={isSample ? log.changes : []} />
+                )}
+                {area === "wiki" &&
+                  (articleId ? (
+                    <ReadingPage
+                      id={articleId}
+                      text={log.editions[articleId] ?? articles[articleId].text}
+                      draft={drafts[articleId]}
+                      setDraft={(text) =>
+                        setDrafts({ ...drafts, [articleId]: text })
+                      }
+                    />
+                  ) : item === "overview" ? (
+                    <WorldOverview world={world} />
+                  ) : item === "timeline" ? (
+                    <TimelinePage />
+                  ) : (
+                    <WikiIndex isSample={isSample} />
+                  ))}
+                {area === "space" &&
+                  (sourceId ? (
+                    <SelectedSource
+                      key={sourceId}
+                      id={sourceId}
+                      addQuote={addQuote}
+                    />
+                  ) : item === "overview" ? (
+                    <SpaceOverview world={world} />
+                  ) : item === "checks" ? (
+                    <ChecksPage isSample={isSample} />
+                  ) : (
+                    <SourcesIndex isSample={isSample} />
+                  ))}
+                {area === "create" && (
+                  <DraftPage
+                    section={item}
+                    draft={worldDraft}
+                    change={setWorldDraft}
+                    returnToDraft={pathFor(world.id, "create")}
+                    create={createWorld}
+                    save={saveWorldDraft}
+                  />
+                )}
+                {area === "settings" && (
+                  <SettingsPage
+                    values={settings}
+                    change={(value) => {
+                      setSettings(value)
+                      setNotice("")
+                    }}
+                    save={() => {
+                      setSavedSettings(settings)
+                      setNotice("演示设置已保存")
+                    }}
+                    reset={() => {
+                      setSettings(savedSettings)
+                      setNotice("")
+                    }}
+                  />
+                )}
+              </TabsContent>
+            </Tabs>
+          </main>
+          {assistantOpen && (
+            <AssistantDock
+              key={world.id}
+              isSample={isSample}
+              floating={assistantMode === "floating"}
+              toggleFloating={() =>
+                setAssistantMode(
+                  assistantMode === "floating" ? "docked" : "floating"
+                )
+              }
+              close={closeAssistant}
+              message={conversation.message}
+              changeMessage={(message) =>
+                changeConversation((current) => ({ ...current, message }))
+              }
+              quotes={conversation.quotes}
+              quoteFile={addQuote}
+              removeQuote={(quote) =>
+                changeConversation((current) => ({
+                  ...current,
+                  quotes: current.quotes.filter((entry) => entry !== quote),
+                }))
+              }
+              openFile={() => navigate("#space/night")}
+            />
+          )}
+          <WorkspaceSearch
+            open={searchOpen}
+            onClose={() => setSearchOpen(false)}
+            world={world}
+            navigate={navigate}
+          />
+        </div>
+      </SidebarProvider>
+    </TooltipProvider>
+  )
 }
